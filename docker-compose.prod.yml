@@ -1,0 +1,182 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: self_learning_agents
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  config-service:
+    image: ${ECR_REGISTRY}/self-learning-agents/config-service:${IMAGE_TAG:-latest}
+    platform: linux/amd64
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/self_learning_agents
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      NOTION_OAUTH_CLIENT_ID: ${NOTION_OAUTH_CLIENT_ID:-}
+      NOTION_OAUTH_CLIENT_SECRET: ${NOTION_OAUTH_CLIENT_SECRET:-}
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      WEB_UI_URL: ${WEB_UI_URL:-http://localhost:3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  learning-engine:
+    image: ${ECR_REGISTRY}/self-learning-agents/learning-engine:${IMAGE_TAG:-latest}
+    platform: linux/amd64
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/self_learning_agents
+      CONFIG_SERVICE_URL: http://config-service:8001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-claude-sonnet-4-6}
+    depends_on:
+      config-service:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8002/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  agent-service:
+    image: ${ECR_REGISTRY}/self-learning-agents/agent-service:${IMAGE_TAG:-latest}
+    platform: linux/amd64
+    environment:
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+      CONFIG_SERVICE_URL: http://config-service:8001
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/self_learning_agents
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-claude-sonnet-4-6}
+      TEAM_ID: ${TEAM_ID:-00000000-0000-0000-0000-000000000002}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      NOTION_API_KEY: ${NOTION_API_KEY:-}
+      LINEAR_API_KEY: ${LINEAR_API_KEY:-}
+      CONFLUENCE_URL: ${CONFLUENCE_URL:-}
+      CONFLUENCE_EMAIL: ${CONFLUENCE_EMAIL:-}
+      CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
+      JIRA_URL: ${JIRA_URL:-}
+      JIRA_EMAIL: ${JIRA_EMAIL:-}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN:-}
+    depends_on:
+      - learning-engine
+      - config-service
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8003/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  slack-bot:
+    image: ${ECR_REGISTRY}/self-learning-agents/slack-bot:${IMAGE_TAG:-latest}
+    platform: linux/amd64
+    environment:
+      CONFIG_SERVICE_URL: http://config-service:8001
+      AGENT_SERVICE_URL: http://agent-service:8003
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN}
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+    depends_on:
+      - config-service
+      - agent-service
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  web-ui:
+    image: ${ECR_REGISTRY}/self-learning-agents/web-ui:${IMAGE_TAG:-latest}
+    platform: linux/amd64
+    environment:
+      CONFIG_SERVICE_URL: http://config-service:8001
+      AGENT_SERVICE_URL: http://agent-service:8003
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+    depends_on:
+      - config-service
+      - agent-service
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  meeting-bot:
+    image: ${ECR_REGISTRY}/self-learning-agents/meeting-bot:${IMAGE_TAG:-latest}
+    platform: linux/amd64
+    environment:
+      CONFIG_SERVICE_URL: http://config-service:8001
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+      RECALL_API_KEY: ${RECALL_API_KEY:-}
+      RECALL_REGION: ${RECALL_REGION:-us-west-2}
+      RECALL_WEBHOOK_SECRET: ${RECALL_WEBHOOK_SECRET:-}
+    depends_on:
+      - config-service
+      - learning-engine
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+      - certbot-etc:/etc/letsencrypt:ro
+      - certbot-var:/var/lib/letsencrypt:ro
+    depends_on:
+      - web-ui
+      - agent-service
+      - learning-engine
+      - config-service
+      - meeting-bot
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  certbot-etc:
+  certbot-var:

@@ -1,0 +1,54 @@
+display_information:
+  name: Self-Learning Agent
+  description: AI agent that learns from your team's conversations and gets smarter over time.
+  background_color: "#1e40af"
+
+features:
+  app_home:
+    home_tab_enabled: true
+    messages_tab_enabled: true
+    messages_tab_read_only_enabled: false
+  bot_user:
+    display_name: SLA Bot
+    always_online: true
+  slash_commands:
+    - command: /sla-teach
+      description: Teach the bot a new piece of knowledge
+      usage_hint: "[your knowledge here]"
+      should_escape: false
+    - command: /sla-rescan
+      description: Re-scan this channel's history
+      should_escape: false
+
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - channels:history
+      - channels:read
+      - chat:write
+      - commands
+      - files:read
+      - groups:history
+      - groups:read
+      - groups:write
+      - im:history
+      - im:read
+      - im:write
+      - reactions:write
+      - users:read
+
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_home_opened
+      - app_mention
+      - member_joined_channel
+      - message.channels
+      - message.groups
+      - message.im
+  interactivity:
+    is_enabled: true
+  org_deploy_enabled: false
+  socket_mode_enabled: true
+  token_rotation_enabled: false

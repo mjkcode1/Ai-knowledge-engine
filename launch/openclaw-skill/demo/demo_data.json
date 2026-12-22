@@ -1,0 +1,153 @@
+{
+  "description": "Simulated 2-week startup team conversation for demo. Shows the learning engine absorbing context and getting smarter.",
+  "conversations": [
+    {
+      "day": 1,
+      "channel": "#strategy",
+      "messages": [
+        "Alice: We need to decide on our pricing model before the investor meeting next week.",
+        "Bob: I think usage-based pricing makes more sense for our market. Enterprise customers hate per-seat.",
+        "Alice: Good point. Let's go with usage-based. Base tier at $99/mo + $0.01 per API call.",
+        "Bob: Agreed. I'll update the pitch deck. Also, our main competitor Acme just raised $20M.",
+        "Alice: Yeah, but their product is focused on enterprise. We're targeting startups and mid-market.",
+        "Bob: True. Our differentiator is the self-learning — their product needs manual configuration."
+      ]
+    },
+    {
+      "day": 3,
+      "channel": "#engineering",
+      "messages": [
+        "Charlie: Deployed the new auth service. Using JWT with 24h expiry, refresh tokens stored in Redis.",
+        "Alice: Great. Make sure we have rate limiting on the auth endpoints. Last thing we need is a brute force incident.",
+        "Charlie: Already done — 10 attempts per minute per IP, exponential backoff after 5 failures.",
+        "Bob: Charlie, can you also set up the staging environment? We need it for the demo next week.",
+        "Charlie: On it. I'll use the same EKS cluster as production but separate namespace."
+      ]
+    },
+    {
+      "day": 5,
+      "channel": "#strategy",
+      "messages": [
+        "Alice: Just got off a call with YC partner. They love the self-learning angle.",
+        "Bob: Did they have feedback on our go-to-market?",
+        "Alice: Yeah — they said we should focus on one vertical first. Helpdesk/support teams.",
+        "Bob: That makes sense. Support teams have the most to gain from a bot that learns their knowledge base.",
+        "Alice: Exactly. Let's pivot our landing page to lead with the helpdesk use case."
+      ]
+    },
+    {
+      "day": 7,
+      "channel": "#engineering",
+      "messages": [
+        "Charlie: Heads up — the PostgreSQL instance is at 80% disk. We should upgrade before it becomes critical.",
+        "Bob: Can we move to RDS? I don't want to manage Postgres ourselves.",
+        "Charlie: Already looking into it. RDS with pgvector support is available. I'll migrate this weekend.",
+        "Alice: Make sure we have point-in-time recovery enabled. We can't lose customer data.",
+        "Charlie: Of course. Also setting up automated daily snapshots."
+      ]
+    },
+    {
+      "day": 8,
+      "channel": "#strategy",
+      "messages": [
+        "Alice: Update on pricing — after talking to 5 potential customers, usage-based is confusing for them.",
+        "Bob: Really? What do they want instead?",
+        "Alice: They want simple tiers. Small/Medium/Large. Predictable monthly bill.",
+        "Bob: OK, let's change. Small: $49/mo (1 channel), Medium: $149/mo (5 channels), Large: $499/mo (unlimited).",
+        "Alice: Perfect. This also makes our revenue more predictable for investors.",
+        "Alice: Actually, let's make it $199 for Medium not $149. We're underpricing ourselves."
+      ]
+    },
+    {
+      "day": 10,
+      "channel": "#engineering",
+      "messages": [
+        "Charlie: Migration to RDS complete. All data verified, zero downtime.",
+        "Bob: Nice work. What about the pgvector performance?",
+        "Charlie: Actually better than self-hosted — RDS has optimized pgvector with HNSW indexing.",
+        "Charlie: Also, I fixed the bug where embeddings were being recomputed on every query. We had a missing cache layer.",
+        "Alice: How much does that save us?",
+        "Charlie: About 60% reduction in OpenAI API costs. We were spending $200/day on redundant embedding calls."
+      ]
+    },
+    {
+      "day": 12,
+      "channel": "#strategy",
+      "messages": [
+        "Bob: Our first paying customer! SupportHero (helpdesk team, 15 agents) just signed up for Medium tier.",
+        "Alice: Amazing! What sold them?",
+        "Bob: The self-learning demo. They fed in their Zendesk history and the bot was answering L1 questions within an hour.",
+        "Alice: That's the magic. Let's get a case study from them.",
+        "Bob: Already asked. They said yes. Also, they want a Zendesk integration — should we prioritize that?",
+        "Alice: Yes. If helpdesk is our wedge, we need native integrations with the top 3: Zendesk, Intercom, Freshdesk."
+      ]
+    },
+    {
+      "day": 14,
+      "channel": "#engineering",
+      "messages": [
+        "Charlie: Zendesk integration is live in staging. Webhook receiver + ticket ingestion pipeline.",
+        "Bob: How does it handle ticket attachments?",
+        "Charlie: Text extraction from PDFs and images via OCR. Attachments are ingested alongside ticket content.",
+        "Alice: Charlie, one thing — we need to make sure customer data is isolated. SupportHero's tickets can't leak to other customers.",
+        "Charlie: Already handled. Everything is team_id scoped. Queries, embeddings, knowledge nodes — all filtered by team_id. Plus we have row-level security in Postgres.",
+        "Alice: Perfect. Ship it."
+      ]
+    }
+  ],
+  "test_questions": [
+    {
+      "question": "What is our pricing model?",
+      "expected_keywords": ["tiers", "$49", "$199", "$499", "Small", "Medium", "Large"],
+      "reasoning_type": "temporal",
+      "note": "Tests temporal reasoning — pricing changed from usage-based to tiers, Medium changed from $149 to $199"
+    },
+    {
+      "question": "Who is our first customer and what tier are they on?",
+      "expected_keywords": ["SupportHero", "Medium"],
+      "reasoning_type": "single-hop"
+    },
+    {
+      "question": "How does our auth system work?",
+      "expected_keywords": ["JWT", "24h", "refresh tokens", "Redis", "rate limiting"],
+      "reasoning_type": "single-hop"
+    },
+    {
+      "question": "What did the YC partner suggest about our go-to-market?",
+      "expected_keywords": ["one vertical", "helpdesk", "support teams"],
+      "reasoning_type": "single-hop"
+    },
+    {
+      "question": "What was our pricing before we changed it?",
+      "expected_keywords": ["usage-based", "$99", "$0.01 per API call"],
+      "reasoning_type": "temporal",
+      "note": "Tests whether the engine remembers superseded knowledge"
+    },
+    {
+      "question": "Why did we switch from self-hosted Postgres to RDS?",
+      "expected_keywords": ["80% disk", "pgvector", "HNSW", "zero downtime"],
+      "reasoning_type": "multi-hop"
+    },
+    {
+      "question": "How much money are we saving on OpenAI costs after Charlie's fix?",
+      "expected_keywords": ["60%", "$200/day", "embedding", "cache"],
+      "reasoning_type": "single-hop"
+    },
+    {
+      "question": "What integrations should we prioritize and why?",
+      "expected_keywords": ["Zendesk", "Intercom", "Freshdesk", "helpdesk", "wedge"],
+      "reasoning_type": "multi-hop",
+      "note": "Requires connecting YC advice (helpdesk focus) with Alice's integration decision"
+    },
+    {
+      "question": "Is customer data properly isolated?",
+      "expected_keywords": ["team_id", "row-level security", "scoped"],
+      "reasoning_type": "single-hop"
+    },
+    {
+      "question": "What is our competitive advantage over Acme?",
+      "expected_keywords": ["self-learning", "manual configuration", "startups", "mid-market"],
+      "reasoning_type": "multi-hop"
+    }
+  ]
+}

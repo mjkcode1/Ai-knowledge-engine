@@ -1,0 +1,145 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: self_learning_agents
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  config-service:
+    build: ./config-service
+    ports:
+      - "8001:8001"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/self_learning_agents
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      NOTION_OAUTH_CLIENT_ID: ${NOTION_OAUTH_CLIENT_ID:-}
+      NOTION_OAUTH_CLIENT_SECRET: ${NOTION_OAUTH_CLIENT_SECRET:-}
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      WEB_UI_URL: ${WEB_UI_URL:-http://localhost:3000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  learning-engine:
+    build: ./learning-engine
+    ports:
+      - "8002:8002"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/self_learning_agents
+      CONFIG_SERVICE_URL: http://config-service:8001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-claude-sonnet-4-6}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-west-2}
+    volumes:
+      - ${HOME}/.kube:/root/.kube:ro
+      - ${HOME}/.aws:/root/.aws:ro
+    depends_on:
+      config-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  agent-service:
+    build: ./agent-service
+    ports:
+      - "8003:8003"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/self_learning_agents
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+      CONFIG_SERVICE_URL: http://config-service:8001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-claude-sonnet-4-6}
+      TEAM_ID: "00000000-0000-0000-0000-000000000002"
+      # Integration tokens (set in .env)
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      NOTION_API_KEY: ${NOTION_API_KEY:-}
+      LINEAR_API_KEY: ${LINEAR_API_KEY:-}
+      CONFLUENCE_URL: ${CONFLUENCE_URL:-}
+      CONFLUENCE_EMAIL: ${CONFLUENCE_EMAIL:-}
+      CONFLUENCE_API_TOKEN: ${CONFLUENCE_API_TOKEN:-}
+      JIRA_URL: ${JIRA_URL:-}
+      JIRA_EMAIL: ${JIRA_EMAIL:-}
+      JIRA_API_TOKEN: ${JIRA_API_TOKEN:-}
+    depends_on:
+      - learning-engine
+      - config-service
+    restart: unless-stopped
+
+  slack-bot:
+    build: ./slack-bot
+    ports:
+      - "3001:3001"
+    environment:
+      CONFIG_SERVICE_URL: http://config-service:8001
+      AGENT_SERVICE_URL: http://agent-service:8003
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_APP_TOKEN: ${SLACK_APP_TOKEN:-}
+      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
+      SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+    depends_on:
+      - config-service
+      - agent-service
+    profiles:
+      - slack
+
+  web-ui:
+    build: ./web-ui
+    ports:
+      - "3000:3000"
+    environment:
+      CONFIG_SERVICE_URL: http://config-service:8001
+      AGENT_SERVICE_URL: http://agent-service:8003
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+    depends_on:
+      - config-service
+      - agent-service
+    profiles:
+      - web
+
+  meeting-bot:
+    build: ./meeting-bot
+    ports:
+      - "8004:8004"
+    environment:
+      CONFIG_SERVICE_URL: http://config-service:8001
+      LEARNING_ENGINE_URL: http://learning-engine:8002
+      RECALL_API_KEY: ${RECALL_API_KEY:-}
+      RECALL_REGION: ${RECALL_REGION:-us-west-2}
+      RECALL_WEBHOOK_SECRET: ${RECALL_WEBHOOK_SECRET:-}
+    depends_on:
+      - config-service
+      - learning-engine
+    restart: unless-stopped
+    profiles:
+      - meetings
+
+volumes:
+  pgdata:

@@ -1,0 +1,88 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+*.whl
+.venv/
+venv/
+
+# Node
+node_modules/
+.next/
+out/
+.pnpm-store/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# Database
+*.db
+*.sqlite3
+
+# Logs
+*.log
+logs/
+
+# Coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# Testing
+.pytest_cache/
+.mypy_cache/
+launch/benchmark/.venv12/
+*.venv*/
+.venv/
+launch/benchmark/data/
+launch/benchmark/outputs/
+launch/benchmark/.venv*/
+local_data/
+launch/benchmark/data/
+launch/benchmark/outputs/
+launch/benchmark/.venv*/
+launch/benchmark/__pycache__/
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/.terraform.lock.hcl
+infra/terraform/terraform.tfvars
+
+# Deploy
+.deploy_env
+*.tfplan
+tfplan
+
+# Internal docs (not for public repo)
+.internal/
+
+# Launch/benchmark artifacts
+launch/benchmark/.venv*/
+launch/benchmark/data/
+launch/benchmark/outputs/
+
+# Scripts with hardcoded internal data
+scripts/ingest_engineering_data.py
